@@ -199,11 +199,13 @@ export function helpersLayer(
   rain = false,
   wall = 0,
   term = true,
+  left = false,
 ): string {
   const shown = Math.min(team.length, cap, MAX_MINIS)
   if (shown <= 0) return ''
   const phase = phaseOf(wall)
-  const leftOf = (i: number) => -MINI_STEP * (i + 1)
+  // à esquerda (terminal): a baia espelhada, do canto esquerdo para a direita
+  const leftOf = (i: number) => (left ? MINI_STEP * i + 2 : -MINI_STEP * (i + 1))
   const minis = team
     .slice(0, shown)
     .map((m, i) => {
@@ -216,5 +218,5 @@ export function helpersLayer(
       ? `<text x="${leftOf(shown - 1) + 6}" y="7" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="4" fill="#c4b5fd">+${team.length - shown}</text>`
       : ''
   // data-grid: no terminal a baia tem a grade de pixels dela, separada da do Clawd que anda
-  return `<svg x="100%" y="${round(height - boxH * cell)}" width="${boxW * cell}" height="${boxH * cell}" viewBox="0 0 ${boxW} ${boxH}" overflow="visible"${term ? ' data-grid="team"' : ''}>${compact(minis)}${extra}</svg>`
+  return `<svg x="${left ? '0' : '100%'}" y="${round(height - boxH * cell)}" width="${boxW * cell}" height="${boxH * cell}" viewBox="0 0 ${boxW} ${boxH}" overflow="visible"${term ? ' data-grid="team"' : ''}>${compact(minis)}${extra}</svg>`
 }

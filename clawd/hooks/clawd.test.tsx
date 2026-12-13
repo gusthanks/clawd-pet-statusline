@@ -260,6 +260,51 @@ test('raster: na pista de verdade, o Clawd andando e os mini-Clawds saem iguais 
   }
 })
 
+test('terminal: Clawd, baia e ponto de trabalho ficam à esquerda; sem "left" (o app) tudo continua à direita', () => {
+  const COLS = 80
+  const ROWS = 7
+  const team: TeamMate[] = [0, 1, 2].map(k => ({ id: `a${k}`, costume: '', tone: k }))
+  const travel = COLS * 2 * CELL - PAD - (BOX_W + helpersZone(3)) * CELL
+  const spec: Spec = { ...buildScene('idle', 1, false, travel, true), loop: [stand(1, 6)] }
+  const flags: Flags = { tired: false, worried: false, morning: false, night: false, tool: '', rain: false, ultra: false, hat: '' }
+  const lane = { team, cap: 6, fireworks: null, shift: null, reach: travel }
+  // quantas células laranja (o Clawd e os minis) há em cada metade da faixa
+  const side = (svg: string) => {
+    const w = cellsOf(frameAt(readSvg(svg), 1, COLS, ROWS, CELL))
+    let l = 0
+    let r = 0
+    for (let row = 0; row < ROWS; row++) {
+      for (let c = 0; c < COLS; c++) {
+        const i = (row * COLS + c) * 3
+        if (w[i + 1] !== ORANGE_RGB && w[i + 2] !== ORANGE_RGB) continue
+        if (c < COLS / 2) l++
+        else r++
+      }
+    }
+    return { l, r }
+  }
+  const right = laneSvg(spec, 0, flags, ROWS * 4 * CELL, lane, WALL)
+  const left = laneSvg(spec, 0, flags, ROWS * 4 * CELL, { ...lane, left: true }, WALL)
+  // o app (sem left) segue igual: ancorado em 100%
+  expect(right).toContain('<svg x="100%"')
+  expect(right).toContain('<use href="#clawd-sprite" x="100%"')
+  expect(right).not.toContain('x="0" y=')
+  expect(left).toContain('<svg x="0"')
+  expect(left).toContain('<use href="#clawd-sprite" x="0"')
+  expect(left).not.toContain('x="100%"')
+  const r = side(right)
+  const l = side(left)
+  expect(r.r).toBeGreaterThan(0)
+  expect(r.l).toBe(0)
+  expect(l.l).toBeGreaterThan(0)
+  expect(l.r).toBe(0)
+  // o ponto de trabalho (p = 1) também: o laptop abre à esquerda
+  const work = buildScene('work', 0, false, travel, false)
+  const tw = side(laneSvg(work, 20, flags, ROWS * 4 * CELL, { ...lane, left: true, team: [] }, WALL))
+  expect(tw.l).toBeGreaterThan(0)
+  expect(tw.r).toBe(0)
+})
+
 test('raster: o texto do desenho vira letras nas células', () => {
   const svg = `<svg width="100%" height="100%"><text x="${4 * CELL}" y="${3 * CELL}" font-size="4" fill="#8b95a5">z</text></svg>`
   const words = cellsOf(frameAt(readSvg(svg), 0, 10, 2, CELL))

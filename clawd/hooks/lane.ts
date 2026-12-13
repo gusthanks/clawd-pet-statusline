@@ -51,7 +51,7 @@ const JUMP_S = 0.5
 const SQUASH: Pt[] = [[0, '1.22 0.76'], [0.08, '0.94 1.1'], [0.18, '1.05 0.96'], [0.3, '1 1']]
 const SQUASH_X = 20 // o eixo do achatamento: o meio da caixa, no chão dela
 
-function compile(spec: Spec, part: Step[], flags: Flags): Tracks {
+function compile(spec: Spec, part: Step[], flags: Flags, left = false): Tracks {
   const tr: Tracks = {
     dur: span(part),
     pos: [],
@@ -146,7 +146,8 @@ function compile(spec: Spec, part: Step[], flags: Flags): Tracks {
       for (let k = 0, t = t0; t < t1 - 0.01; k++, t += 0.2) showBody(t, k % 2 === 0 ? 'waveA' : 'waveB')
     } else showBody(t0, pose.body ?? 'body')
 
-    if (pose.look !== undefined) tr.look.push([t0, `${pose.look} 0`])
+    // à esquerda a pista é espelhada: andar para o fim dela (p maior) é olhar para a esquerda
+    if (pose.look !== undefined) tr.look.push([t0, `${left && motion === 'walk' ? -pose.look : pose.look} 0`])
     else if (motion === 'breathe' && s.d >= 2.5) {
       // parado, ele espia em volta
       tr.look.push([t0, '0 0'], [t0 + s.d * 0.35, '1 0'], [t0 + s.d * 0.5, '0 0'], [t0 + s.d * 0.7, '-1 0'], [t0 + s.d * 0.85, '0 0'])
@@ -255,7 +256,7 @@ function both(
 // fireworks: segundos desde o commit (os fogos começam do zero), ou null sem fogos
 // reach: quantos px ele anda da ponta direita até a ponta esquerda (estimativa conservadora)
 // desktopOnly: sem os desenhos que só o terminal usa (data-term="only"), para caber no limite do app
-export type Lane = { team: readonly TeamMate[]; cap: number; fireworks: number | null; shift: { dx: number; ago: number } | null; reach: number; desktopOnly?: boolean }
+export type Lane = { team: readonly TeamMate[]; cap: number; fireworks: number | null; shift: { dx: number; ago: number } | null; reach: number; desktopOnly?: boolean; left?: boolean }
 
 // As animações miúdas dos desenhos (piscar, chuva, aura, fumaça, mini-Clawds) recebem a
 // fase do relógio: um redesenho cria uma imagem nova, e sem isso todas voltariam ao começo.
@@ -280,8 +281,9 @@ function laptopPath(fill: string, d: string, term: boolean): string {
 }
 
 export function laneSvg(spec: Spec, elapsed: number, flags: Flags, height: number, lane: Lane, wall: number): string {
-  const I = compile(spec, spec.intro, flags)
-  const L = compile(spec, spec.loop, flags)
+  const left = !!lane.left
+  const I = compile(spec, spec.intro, flags, left)
+  const L = compile(spec, spec.loop, flags, left)
   const used = (key: string) => [I.vis.get(key), L.vis.get(key)].some(pts => pts?.some(p => p[1] === 'visible'))
 
   const vis = (key: string) =>
@@ -341,10 +343,11 @@ export function laneSvg(spec: Spec, elapsed: number, flags: Flags, height: numbe
   // o canto direito da caixa encosta no fim da pista (ou na baia dos ajudantes); p = 0 fica reach px à esquerda
   const right = BOX_W + 1 + helpersZone(lane.team.length, lane.cap)
   const reachC = lane.reach / CELL
-  const at = (p: number) => `${round(-right - (1 - p) * reachC)} 0`
+  // à esquerda (terminal) tudo é espelhado: o canto esquerdo da caixa encosta na baia (ou no começo da pista)
+  const at = (p: number) => `${left ? round(right - BOX_W + (1 - p) * reachC) : round(-right - (1 - p) * reachC)} 0`
   // quando a baia dos ajudantes muda de tamanho, ele desliza até o lugar novo em vez de pular
   const slide = lane.shift
-    ? `<animateTransform attributeName="transform" type="translate" values="${round(lane.shift.dx)} 0;0 0" dur="0.6s" begin="${round(-lane.shift.ago)}s" fill="freeze"/>`
+    ? `<animateTransform attributeName="transform" type="translate" values="${round(left ? -lane.shift.dx : lane.shift.dx)} 0;0 0" dur="0.6s" begin="${round(-lane.shift.ago)}s" fill="freeze"/>`
     : ''
   const top = round(height - BOX_H * CELL)
   const p0 = posAt(spec, elapsed)
@@ -354,7 +357,7 @@ export function laneSvg(spec: Spec, elapsed: number, flags: Flags, height: numbe
     (flags.night ? phased(skyLayer(flags.rain), wall) : '') +
     (flags.rain ? phased(rainLayer(height), wall) : '') +
     // a festa de quem terminou conta do relógio também: o begin dela já desconta esta fase
-    phased(helpersLayer(lane.team, lane.cap, BOX_W, BOX_H, CELL, height, flags.rain, wall, !lane.desktopOnly), wall) +
+    phased(helpersLayer(lane.team, lane.cap, BOX_W, BOX_H, CELL, height, flags.rain, wall, !lane.desktopOnly, left), wall) +
     // a imagem já nasce com o Clawd onde ele está agora: se o app mostrar um quadro antes de as
     // animações começarem (ele recria a imagem a cada redesenho, como no tapinha), as duas partes
     // da posição (a % da pista e a volta em células) continuam juntas e ele não aparece cortado
@@ -374,7 +377,7 @@ export function laneSvg(spec: Spec, elapsed: number, flags: Flags, height: numbe
     `</g></g></g></g></defs>` +
     // preso no canto direito por uma % FIXA (como a chuva): % animada sai zero no primeiro quadro de
     // cada imagem nova, e era isso que jogava o Clawd cortado no começo da pista
-    `<use href="#clawd-sprite" x="100%" y="${top}"/>` +
+    `<use href="#clawd-sprite" x="${left ? '0' : '100%'}" y="${top}"/>` +
     (lane.fireworks !== null ? phased(fireworksLayer(height), lane.fireworks) : '') +
     `</svg>`
   )

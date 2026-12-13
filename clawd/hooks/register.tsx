@@ -942,9 +942,10 @@ type LaneInput = {
   skyNow: Weather | null
   isUltra: boolean
   boom: boolean
+  left?: boolean // só no terminal: Clawd, baia e ponto de trabalho no canto esquerdo
 }
 
-function laneArt({ kind, now, laneEst, laneW, height, mates, tool, skyNow, isUltra, boom }: LaneInput): { art: string; cap: number } {
+function laneArt({ kind, now, laneEst, laneW, height, mates, tool, skyNow, isUltra, boom, left }: LaneInput): { art: string; cap: number } {
   // Os mini-Clawds só ganham baia se ainda sobrar uns 60 px pro Clawd andar.
   const cap = fitMinis((laneEst - PAD - 60) / CELL - BOX_W)
   const travel = laneEst - PAD - (BOX_W + helpersZone(mates.length, cap)) * CELL
@@ -975,7 +976,7 @@ function laneArt({ kind, now, laneEst, laneW, height, mates, tool, skyNow, isUlt
   const elapsed = (now - sc.startedAt) / 1000
   const boomAgo = !boom ? null : fireworksUntilAt >= 0 ? Math.max(0, (now - fireworksUntilAt) / 1000 + FIREWORKS_S) : now / 1000
   // o app recusa SVG acima de 131072 caracteres: nos casos extremos, sem fogos (e, se preciso, sem fantasias)
-  return { art: fitLane(sc.spec, elapsed, flags, height, { team: mates, cap, fireworks: boomAgo, shift, reach }, now / 1000), cap }
+  return { art: fitLane(sc.spec, elapsed, flags, height, { team: mates, cap, fireworks: boomAgo, shift, reach, ...(left ? { left } : {}) }, now / 1000), cap }
 }
 
 // ---------- a pista no terminal ----------
@@ -1949,7 +1950,7 @@ export const register: Register = on => {
         return logo()
       }
       const width = cols * 2 * CELL // 1 coluna = 1 pixel do Clawd = 2 células do desenho
-      const { art } = laneArt({ kind, now, laneEst: width, laneW: width, height: tall * 4 * CELL, mates, tool, skyNow, isUltra, boom })
+      const { art } = laneArt({ kind, now, laneEst: width, laneW: width, height: tall * 4 * CELL, mates, tool, skyNow, isUltra, boom, left: true })
       const doc = termLane?.art === art ? termLane.doc : parseSvg(art)
       const cells = frameAt(doc, 0, cols, tall, CELL)
       termLane = { requestId: e.requestId, art, doc, born: now, cols, rows: tall, last: cells, paused: false }
